@@ -17,19 +17,21 @@ Deno.serve(async(req)=>{
   const body=await req.json();
   const full_name=typeof body.full_name==="string"?body.full_name.trim():"";
   const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
+  const password=typeof body.password==="string"?body.password:"";
   const team_id=typeof body.team_id==="string"?body.team_id:"";
   if(full_name.length<2||full_name.length>120) return json({error:"Enter a valid full name"},400);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254) return json({error:"Enter a valid email address"},400);
+  if(password.length<12||password.length>128) return json({error:"Password must be between 12 and 128 characters"},400);
   if(!team_id) return json({error:"Select an existing team"},400);
   const {data:team,error:teamError}=await admin.from("teams").select("id,active").eq("id",team_id).single();
   if(teamError||!team?.active) return json({error:"The selected team does not exist or is inactive"},400);
   const {data:existing}=await admin.from("profiles").select("id").ilike("email",email).maybeSingle();
   if(existing) return json({error:"A profile already exists for this email address"},409);
-  const {data:invite,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name}});
-  if(inviteError||!invite.user) return json({error:inviteError?.message||"Could not send invitation"},400);
-  const {error:profileError}=await admin.from("profiles").insert({id:invite.user.id,full_name,email,role:"team_lead",team_id,active:true});
-  if(profileError){await admin.auth.admin.deleteUser(invite.user.id);return json({error:"Profile setup failed; pending Auth user rolled back. "+profileError.message},500);}
-  await admin.from("audit_events").insert({actor_id:user.id,event_type:"team_lead_invited",details:{team_lead_id:invite.user.id,email,team_id}});
-  return json({success:true,message:"Team Lead invitation sent",user_id:invite.user.id});
+  const {data:created,error:createError}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{full_name}});
+  if(createError||!created.user) return json({error:createError?.message||"Could not create Auth account"},400);
+  const {error:profileError}=await admin.from("profiles").insert({id:created.user.id,full_name,email,role:"team_lead",team_id,active:true});
+  if(profileError){await admin.auth.admin.deleteUser(created.user.id);return json({error:"Profile setup failed; Auth account rolled back. "+profileError.message},500);}
+  await admin.from("audit_events").insert({actor_id:user.id,event_type:"team_lead_created",details:{team_lead_id:created.user.id,email,team_id}});
+  return json({success:true,message:"Team Lead account created. Give the login credentials to the Team Lead securely.",user_id:created.user.id});
  }catch(e){return json({error:e instanceof Error?e.message:"Unexpected server error"},500);}
 });
