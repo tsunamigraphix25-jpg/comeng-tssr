@@ -47,19 +47,5 @@ $$;
 create trigger seed_site_requirements_after_insert after insert on public.sites
 for each row execute function public.seed_site_requirements();
 
-create or replace function public.purge_site(target_site_id uuid, confirmation_code text)
-returns void language plpgsql security definer set search_path=public,storage as $$
-declare site_code_value text;
-begin
- if not public.is_master_admin() then raise exception 'Only Master Admins can permanently delete a TSSR.'; end if;
- select site_code into site_code_value from public.sites where id=target_site_id and deleted_at is not null for update;
- if site_code_value is null then raise exception 'Site must be archived before permanent deletion.'; end if;
- if upper(trim(confirmation_code)) <> upper(site_code_value) then raise exception 'Confirmation code does not match the site code.'; end if;
- insert into public.audit_events(site_id,actor_id,event_type,details)
- values(null,auth.uid(),'site_permanently_deleted',jsonb_build_object('site_id',target_site_id,'site_code',site_code_value,'note','Database record and Supabase evidence objects purged. External Google Drive workbook, if any, requires separate retention handling.'));
- delete from storage.objects where bucket_id='site-evidence' and name like target_site_id::text || '/%';
- delete from public.sites where id=target_site_id;
-end;
-$$;
-revoke all on function public.purge_site(uuid,text) from public;
-grant execute on function public.purge_site(uuid,text) to authenticated;
+-- Permanent deletion is handled by the purge-site Edge Function.
+-- It removes private Storage objects through the Storage API before deleting database rows.
