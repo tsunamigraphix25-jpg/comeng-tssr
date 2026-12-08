@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase, configured } from "./lib";
 
 type Profile={id:string;full_name:string;role:"master_admin"|"team_lead";team_id:string|null;active:boolean};
-type Site={id:string;site_code:string;site_name:string;province:string|null;district:string|null;town:string|null;supervisor_reference:string|null;task_type:string|null;status:string;assigned_team_id:string|null;deleted_at:string|null};
+type Site={id:string;site_code:string;site_name:string;province:string|null;district:string|null;town:string|null;supervisor_reference:string|null;task_type:string|null;technology:"Ericsson"|"Nokia"|null;status:string;assigned_team_id:string|null;deleted_at:string|null};
 type Team={id:string;name:string;team_code:string};
 type TeamLead={id:string;full_name:string;email:string;team_id:string;active:boolean};
 type Requirement={id:string;site_id:string;requirement_code:string;requirement_label:string;category:string;applicability:"pending"|"required"|"optional"|"not_applicable";master_note:string|null};
@@ -23,7 +23,7 @@ export default function App(){
  const [selected,setSelected]=useState<Site|null>(null),[requirements,setRequirements]=useState<Requirement[]>([]),[exceptions,setExceptions]=useState<Exception[]>([]);
  const [reason,setReason]=useState(""),[scope,setScope]=useState("requirement"),[itemKey,setItemKey]=useState(""),[activeRequirement,setActiveRequirement]=useState<Requirement|null>(null);
  const [reviewNotes,setReviewNotes]=useState<Record<string,string>>({});
- const [siteForm,setSiteForm]=useState({site_code:"",site_name:"",province:"",district:"",town:"",assigned_team_id:""});
+ const [siteForm,setSiteForm]=useState({site_code:"",site_name:"",province:"",district:"",town:"",technology:"",assigned_team_id:""});
  const [teamForm,setTeamForm]=useState({name:"",team_code:""});
  const [leadForm,setLeadForm]=useState({full_name:"",email:"",password:"",team_id:""});
  useEffect(()=>{if(!supabase){setLoading(false);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);if(!data.session)setLoading(false);});const {data}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);if(!next){setProfile(null);setSites([]);setSelected(null);setLoading(false);}});return()=>data.subscription.unsubscribe();},[]);
