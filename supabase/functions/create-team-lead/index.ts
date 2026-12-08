@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     if (full_name.length < 2 || full_name.length > 120) {
       return json({ error: "Enter a valid full name." }, 400);
     }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return json({ error: "Enter a valid email address." }, 400);
     }
     if (password.length < 12 || password.length > 128) {
@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
       const { error: rollbackError } = await admin.auth.admin.deleteUser(created.user.id);
       if (rollbackError) {
         console.error("create-team-lead: Auth rollback failed", {
-          code: rollbackError.status,
+          status: rollbackError.status,
         });
       }
       console.error("create-team-lead: profile insert failed", {
