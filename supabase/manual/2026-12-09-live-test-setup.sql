@@ -12,6 +12,8 @@ grant select, insert on public.evidence_files to authenticated;
 grant select, insert on public.audit_events to authenticated;
 grant insert on public.site_reviews to authenticated;
 grant update on public.sites to authenticated;
+grant select, insert, update on public.site_requirement_exceptions to authenticated;
+grant execute on function public.resolve_site_requirement_exception(uuid,text,text) to authenticated;
 
 -- Master Admin can read and review every survey.
 drop policy if exists survey_admin_read on public.surveys;
@@ -86,6 +88,37 @@ with check (
   and uploaded_by=auth.uid()
   and not public.is_master_admin()
 );
+
+-- Team Leads can see exceptions only for sites assigned to their team.
+drop policy if exists exception_read on public.site_requirement_exceptions;
+create policy exception_read
+on public.site_requirement_exceptions for select to authenticated
+using (public.can_access_site(site_id));
+
+-- Team Leads can request exceptions only for their own assigned, active sites.
+drop policy if exists exception_team_insert on public.site_requirement_exceptions;
+create policy exception_team_insert
+on public.site_requirement_exceptions for insert to authenticated
+with check (
+  not public.is_master_admin()
+  and requested_by=auth.uid()
+  and status='pending'
+  and reviewed_by is null
+  and public.can_access_site(site_id)
+  and exists (
+    select 1 from public.sites s
+    where s.id=site_id
+      and s.assigned_team_id=public.current_team_id()
+      and s.deleted_at is null
+  )
+);
+
+-- Only Master Admins may directly update exception rows.
+drop policy if exists exception_admin_update on public.site_requirement_exceptions;
+create policy exception_admin_update
+on public.site_requirement_exceptions for update to authenticated
+using (public.is_master_admin())
+with check (public.is_master_admin());
 
 -- Site-level audit log access and inserts by the signed-in actor.
 drop policy if exists audit_read on public.audit_events;
